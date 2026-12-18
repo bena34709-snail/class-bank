@@ -1664,8 +1664,17 @@ const GAS_TEMPLATE_CODE = `function doGet(e) {
 
 function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-  var raw = e.postData.contents;
-  sheet.getRange("A1").setValue(raw);
+  // 新版網頁透過一般 HTML 表單送出，資料會放在 e.parameter.payload。
+  // 同時保留舊版 text/plain 格式的相容性。
+  var raw = (e && e.parameter && e.parameter.payload)
+    ? e.parameter.payload
+    : (e && e.postData ? e.postData.contents : "");
+  if (!raw) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: "missing payload" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var data = JSON.parse(raw);
+  sheet.getRange("A1").setValue(JSON.stringify(data));
   sheet.getRange("A2").setValue("最後更新時間：" + new Date().toLocaleString());
   return ContentService.createTextOutput(JSON.stringify({ status: "ok", ok: true }))
     .setMimeType(ContentService.MimeType.JSON);
@@ -1704,6 +1713,61 @@ function readCloudJsonp(url) {
     script.onerror = () => cleanup(new Error("無法載入雲端資料"));
     script.src = url + (url.includes("?") ? "&" : "?") + "callback=" + callbackName + "&_=" + Date.now();
     document.head.appendChild(script);
+  });
+}
+function submitCloudForm(url, payload) {
+  return new Promise((resolve, reject) => {
+    const frameName = "classBankPostFrame_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+    const iframe = document.createElement("iframe");
+    iframe.name = frameName;
+    iframe.src = "about:blank";
+    iframe.style.display = "none";
+    document.body.appendChild(iframe);
+
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = url;
+    form.target = frameName;
+    form.enctype = "application/x-www-form-urlencoded";
+    form.acceptCharset = "UTF-8";
+    form.style.display = "none";
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "payload";
+    input.value = JSON.stringify(payload);
+    form.appendChild(input);
+    document.body.appendChild(form);
+
+    let finished = false;
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      form.remove();
+      iframe.remove();
+    };
+    const timeout = window.setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      reject(new Error("雲端上傳逾時"));
+    }, 20000);
+
+    // 等待 about:blank 初始載入完成，再監聽真正的 POST 回應。
+    window.setTimeout(() => {
+      iframe.onload = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        resolve();
+      };
+      try {
+        form.submit();
+      } catch (error) {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        reject(error);
+      }
+    }, 100);
   });
 }
 function ClassBankApp() {
@@ -1778,22 +1842,15 @@ function ClassBankApp() {
         setCloudMessage("正在上傳最新資料至 Google 試算表...");
       }
       try {
-        // Apps Script 的 ContentService 會經過 Google 重新導向；使用 no-cors
-        // 與 safelisted text/plain 避免瀏覽器先發出 CORS preflight。
+        // 以隱藏表單送出 POST 到 iframe，不使用 fetch，避開 Apps Script
+        // ContentService 重新導向時的 CORS 限制；再用 JSONP 讀回驗證。
         const payload = {
           updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
           students: payloadData.students,
           presets: payloadData.presets,
           records: payloadData.records
         };
-        await fetch(trimmed, {
-          method: "POST",
-          mode: "no-cors",
-          redirect: "follow",
-          headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify(payload)
-        });
-        // POST 回應因 no-cors 無法直接讀取，因此再用 JSONP 讀回時間戳確認寫入。
+        await submitCloudForm(trimmed, payload);
         const confirmed = await readCloudJsonp(trimmed);
         if (!confirmed || confirmed.updatedAt !== payload.updatedAt) {
           throw new Error("雲端寫入後驗證失敗");
