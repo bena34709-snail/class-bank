@@ -1636,14 +1636,29 @@ const AMOUNT_OPTIONS = Array.from({ length: 100 }, (_, i) => (i + 1) * 10);
 const ADMIN_PASSCODE = "750504";
 const STORAGE_KEY = "class_bank_state_v1";
 const CLOUD_URL_KEY = "class_bank_cloud_url_v1";
+// 將 Google Apps Script 部署後產生的 /exec 網址貼在下一行引號內，
+// 再將這份 index.html 上傳 GitHub。所有電腦就會自動使用同一個雲端資料庫。
+const CLOUD_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzyzdV9ox23n8d02Ec0u-SXTZhIHdaIap1R1MlP83UoDyjopbZ--MLqBHR4ghT2Zlnl6w/exec";
+const getConfiguredCloudUrl = () => {
+  if (CLOUD_WEB_APP_URL.trim()) return CLOUD_WEB_APP_URL.trim();
+  try {
+    return localStorage.getItem(CLOUD_URL_KEY) || "";
+  } catch {
+    return "";
+  }
+};
 const GAS_TEMPLATE_CODE = `function doGet(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   var raw = sheet.getRange("A1").getValue();
-  if (!raw) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "empty" }))
-      .setMimeType(ContentService.MimeType.JSON);
+  var data = raw ? JSON.parse(raw) : { status: "empty" };
+  var callback = e && e.parameter ? e.parameter.callback : "";
+
+  // JSONP：讓 GitHub Pages 能跨網域讀取 Google 試算表
+  if (callback && /^[a-zA-Z_$][0-9a-zA-Z_$]*$/.test(callback)) {
+    return ContentService.createTextOutput(callback + "(" + JSON.stringify(data) + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-  return ContentService.createTextOutput(raw)
+  return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -1670,6 +1685,26 @@ function FallbackComponent() {
 }
 function App() {
   return /* @__PURE__ */ jsx(ErrorBoundary, { FallbackComponent, children: /* @__PURE__ */ jsx(ClassBankApp, {}) });
+}
+function readCloudJsonp(url) {
+  return new Promise((resolve, reject) => {
+    const callbackName = "classBankJsonp_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+    const script = document.createElement("script");
+    const timeout = window.setTimeout(() => cleanup(new Error("雲端讀取逾時")), 15000);
+    const cleanup = (error) => {
+      window.clearTimeout(timeout);
+      try { delete window[callbackName]; } catch { window[callbackName] = undefined; }
+      script.remove();
+      if (error) reject(error);
+    };
+    window[callbackName] = (data) => {
+      cleanup();
+      resolve(data);
+    };
+    script.onerror = () => cleanup(new Error("無法載入雲端資料"));
+    script.src = url + (url.includes("?") ? "&" : "?") + "callback=" + callbackName + "&_=" + Date.now();
+    document.head.appendChild(script);
+  });
 }
 function ClassBankApp() {
   const [students, setStudents] = useState(() => {
@@ -1715,28 +1750,11 @@ function ClassBankApp() {
   });
   const [lastSavedAt, setLastSavedAt] = useState(() => formatNow());
   const [savePulse, setSavePulse] = useState(false);
-  const [cloudUrl, setCloudUrl] = useState(() => {
-    try {
-      return localStorage.getItem(CLOUD_URL_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
-  const [cloudUrlDraft, setCloudUrlDraft] = useState(() => {
-    try {
-      return localStorage.getItem(CLOUD_URL_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
-  const [cloudStatus, setCloudStatus] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CLOUD_URL_KEY);
-      return saved && saved.trim() ? "syncing" : "local";
-    } catch {
-      return "local";
-    }
-  });
+  const [cloudUrl, setCloudUrl] = useState(() => getConfiguredCloudUrl());
+  const [cloudUrlDraft, setCloudUrlDraft] = useState(() => getConfiguredCloudUrl());
+  const [cloudStatus, setCloudStatus] = useState(() =>
+    getConfiguredCloudUrl().trim() ? "syncing" : "local"
+  );
   const [cloudMessage, setCloudMessage] = useState("");
   const [copiedGasCode, setCopiedGasCode] = useState(false);
   const skipNextCloudPushRef = React__default.useRef(true);
@@ -1760,20 +1778,25 @@ function ClassBankApp() {
         setCloudMessage("正在上傳最新資料至 Google 試算表...");
       }
       try {
-        const res = await fetch(trimmed, {
+        // Apps Script 的 ContentService 會經過 Google 重新導向；使用 no-cors
+        // 與 safelisted text/plain 避免瀏覽器先發出 CORS preflight。
+        const payload = {
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          students: payloadData.students,
+          presets: payloadData.presets,
+          records: payloadData.records
+        };
+        await fetch(trimmed, {
           method: "POST",
-          mode: "cors",
+          mode: "no-cors",
           redirect: "follow",
           headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({
-            updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-            students: payloadData.students,
-            presets: payloadData.presets,
-            records: payloadData.records
-          })
+          body: JSON.stringify(payload)
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+        // POST 回應因 no-cors 無法直接讀取，因此再用 JSONP 讀回時間戳確認寫入。
+        const confirmed = await readCloudJsonp(trimmed);
+        if (!confirmed || confirmed.updatedAt !== payload.updatedAt) {
+          throw new Error("雲端寫入後驗證失敗");
         }
         const nowStr = formatNow();
         setLastSavedAt(nowStr);
@@ -1781,7 +1804,7 @@ function ClassBankApp() {
         setSavePulse(true);
         window.setTimeout(() => setSavePulse(false), 1200);
         if (manualFeedback) {
-          setCloudMessage(`已成功上傳並同步至雲端試算表（${nowStr}）。`);
+          setCloudMessage(`已送出雲端儲存請求（${nowStr}）；可再按「讀取雲端」確認資料。`);
         }
         return true;
       } catch {
@@ -1809,25 +1832,8 @@ function ClassBankApp() {
         setCloudMessage("正在從 Google 試算表讀取最新資料...");
       }
       try {
-        const res = await fetch(trimmed, {
-          method: "GET",
-          mode: "cors",
-          redirect: "follow"
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const rawText = await res.text();
-        let data = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : { status: "empty" };
-        } catch {
-          if (!rawText || !rawText.trim()) {
-            data = { status: "empty" };
-          } else {
-            throw new Error("Invalid cloud JSON response");
-          }
-        }
+        // JSONP 透過 script 載入，不受一般 fetch CORS 回應標頭限制。
+        const data = await readCloudJsonp(trimmed);
         const isEmptySheet = !data || data.status === "empty" || data.empty === true || typeof data === "object" && Object.keys(data).length === 0;
         if (isEmptySheet) {
           if (manualFeedback) {
@@ -1872,7 +1878,7 @@ function ClassBankApp() {
       } catch {
         setCloudStatus("error");
         if (manualFeedback) {
-          setCloudMessage("讀取雲端失敗，請確認網址正確且 Apps Script 權限為「所有人」。");
+          setCloudMessage("讀取雲端失敗。請確認 Apps Script 已更新為新版程式碼，並重新部署為「任何人」可存取。");
         }
         return false;
       }
