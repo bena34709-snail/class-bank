@@ -1,538 +1,1056 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
+!DOCTYPE html>
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>班級銀行管理系統</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background-color: #f8fafc; color: #0f172a; margin: 0; }
-    .tab-active { background-color: #2563eb; color: #ffffff; }
-    .tab-inactive { background-color: #ffffff; color: #475569; border: 1px solid #e2e8f0; }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      padding-bottom: 4rem;
+      line-height: 1.5;
+    }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    /* Header */
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .header-inner {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-icon { font-size: 1.6rem; }
+    .brand-title { font-size: 1.125rem; font-weight: 900; color: #1e293b; letter-spacing: -0.02em; }
+    .sync-row { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: #64748b; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.emerald { background: #10b981; }
+    .dot.rose { background: #ef4444; }
+    .dot.amber { background: #f59e0b; }
+
+    .stats-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.875rem; font-weight: 700; }
+    .stat-pill { padding: 0.375rem 0.75rem; border-radius: 0.5rem; border: 1px solid; }
+    .stat-pill span { font-size: 1rem; font-weight: 900; }
+    .stat-blue { background: #eff6ff; color: #1d4ed8; border-color: #dbeafe; }
+    .stat-emerald { background: #ecfdf5; color: #047857; border-color: #d1fae5; }
+    .stat-rose { background: #fff1f2; color: #be123c; border-color: #ffe4e6; }
+
+    .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+    .btn-header {
+      display: inline-flex; align-items: center; gap: 0.375rem;
+      font-weight: 700; padding: 0.5rem 0.875rem; border-radius: 0.5rem;
+      font-size: 0.875rem; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+      transition: background 0.15s;
+    }
+    .btn-amber { background: #f59e0b; }
+    .btn-amber:hover { background: #d97706; }
+    .btn-dark { background: #1e293b; }
+    .btn-dark:hover { background: #334155; }
+
+    /* Main Layout */
+    main { max-width: 1152px; margin: 1.5rem auto 0; padding: 0 1rem; display: flex; flex-direction: column; gap: 1.5rem; }
+    .panel {
+      background: #ffffff;
+      border-radius: 1rem;
+      border: 1px solid #e2e8f0;
+      padding: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    /* Transaction Form Grid */
+    .tx-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 1rem;
+      align-items: end;
+    }
+    .col-type { grid-column: span 3; }
+    .col-reason { grid-column: span 4; }
+    .col-amount { grid-column: span 2; }
+    .col-note { grid-column: span 3; }
+    @media (max-width: 768px) {
+      .col-type, .col-reason, .col-amount, .col-note { grid-column: span 12; }
+    }
+
+    .field-label { display: block; font-size: 0.75rem; font-weight: 700; color: #64748b; margin-bottom: 0.375rem; }
+    .type-toggle {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem;
+      background: #f1f5f9; padding: 0.25rem; border-radius: 0.75rem;
+    }
+    .type-btn {
+      padding: 0.5rem; border-radius: 0.5rem; font-weight: 700; font-size: 0.875rem;
+      color: #475569; transition: all 0.15s;
+    }
+    .type-btn.active-add { background: #059669; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .type-btn.active-sub { background: #e11d48; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+    .form-control {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 0.75rem;
+      padding: 0.625rem 0.75rem; font-size: 0.875rem; font-weight: 700;
+      background: #ffffff; color: #1e293b;
+    }
+    .form-control:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+    input.form-control { font-weight: 400; }
+
+    .quick-bar-row {
+      margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f1f5f9;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+    }
+    .quick-buttons { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+    .q-btn {
+      padding: 0.375rem 0.75rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 700;
+      background: #f1f5f9; color: #334155; transition: background 0.15s;
+    }
+    .q-btn:hover { background: #e2e8f0; }
+    .q-btn-group { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+    .q-btn-group:hover { background: #e0e7ff; }
+
+    .submit-area { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+    .selected-text { font-size: 0.875rem; font-weight: 700; color: #475569; }
+    .selected-text span { color: #2563eb; font-size: 1.125rem; font-weight: 900; }
+    .btn-submit {
+      padding: 0.625rem 1.5rem; border-radius: 0.75rem; font-weight: 900;
+      font-size: 0.875rem; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      transition: background 0.15s;
+    }
+    .btn-submit.add { background: #059669; }
+    .btn-submit.add:hover { background: #047857; }
+    .btn-submit.sub { background: #e11d48; }
+    .btn-submit.sub:hover { background: #be123c; }
+
+    /* Student Cards Grid */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .section-title { font-size: 1rem; font-weight: 900; color: #334155; }
+    .section-sub { font-size: 0.75rem; font-weight: 400; color: #64748b; }
+
+    .student-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 0.75rem;
+    }
+    @media (max-width: 1024px) { .student-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 640px) { .student-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .student-card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 0.75rem;
+      padding: 0.75rem;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.12s, border-color 0.12s, background-color 0.12s;
+    }
+    .student-card.card-selected {
+      border-color: #2563eb;
+      background-color: #eff6ff;
+      transform: translateY(-2px);
+    }
+    .student-card.card-low {
+      border-color: #ef4444;
+      background-color: #fef2f2;
+    }
+    .student-card.card-low.card-selected {
+      border-color: #dc2626;
+      background-color: #fee2e2;
+    }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+    .seat-num { font-size: 0.75rem; font-weight: 700; color: #94a3b8; }
+    .group-badge {
+      font-size: 0.65rem; font-weight: 700; padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem; background: #e0e7ff; color: #4338ca;
+    }
+    .card-mid { margin: 0.375rem 0; }
+    .st-name { font-weight: 900; font-size: 1rem; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st-bal { font-size: 1.125rem; font-weight: 900; color: #334155; }
+    .card-low .st-bal { color: #dc2626; }
+    .card-bot {
+      padding-top: 0.375rem; border-top: 1px solid rgba(0,0,0,0.06);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sel-hint { font-size: 0.7rem; font-weight: 700; color: #94a3b8; }
+    .card-selected .sel-hint { color: #2563eb; }
+    .btn-detail {
+      font-size: 0.75rem; font-weight: 700; color: #2563eb;
+      padding: 0.125rem 0.4rem; border-radius: 0.25rem; background: #dbeafe;
+    }
+    .btn-detail:hover { background: #bfdbfe; }
+
+    /* Logs */
+    .log-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
+    .badge-count { background: #f1f5f9; color: #475569; font-size: 0.75rem; font-weight: 700; padding: 0.125rem 0.625rem; border-radius: 999px; }
+    .log-select { border: 1px solid #cbd5e1; border-radius: 0.5rem; padding: 0.375rem 0.625rem; font-size: 0.75rem; font-weight: 700; color: #334155; background: #fff; }
+    .log-item { padding: 0.75rem 0; border-top: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .log-item:first-child { border-top: none; }
+    .log-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .log-time { font-size: 0.75rem; font-family: monospace; color: #94a3b8; }
+    .log-tag { padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 900; }
+    .log-tag.add { background: #d1fae5; color: #047857; }
+    .log-tag.sub { background: #ffe4e6; color: #be123c; }
+    .log-note { font-size: 0.75rem; background: #f1f5f9; color: #475569; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+    .log-targets { font-size: 0.75rem; color: #64748b; margin-top: 0.2rem; }
+    .btn-undo {
+      font-size: 0.75rem; font-weight: 700; color: #94a3b8;
+      border: 1px solid #e2e8f0; padding: 0.25rem 0.625rem; border-radius: 0.5rem;
+    }
+    .btn-undo:hover { color: #e11d48; border-color: #fda4af; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #ffffff; border-radius: 1rem; width: 100%; max-width: 32rem;
+      max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+    }
+    .modal-box.wide { max-width: 48rem; }
+    .modal-head {
+      padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-head.amber { background: #fffbeb; color: #78350f; }
+    .modal-head.blue { background: #eff6ff; color: #1e3a8a; }
+    .modal-head.dark { background: #1e293b; color: #ffffff; }
+    .modal-close { font-size: 1.5rem; font-weight: 700; line-height: 1; opacity: 0.7; color: inherit; }
+    .modal-close:hover { opacity: 1; }
+    .modal-body { padding: 1.25rem; overflow-y: auto; flex: 1; }
+
+    /* Ranking Rows */
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.625rem 1rem; border-radius: 0.75rem; border: 1px solid #f1f5f9;
+      background: #f8fafc; margin-bottom: 0.5rem;
+    }
+    .rank-row.top3 { background: #fffbeb; border-color: #fde68a; }
+    .rank-left { display: flex; align-items: center; gap: 0.75rem; }
+    .rank-pos { font-weight: 900; font-size: 0.875rem; width: 3.5rem; text-align: center; color: #64748b; }
+    .rank-row.top3 .rank-pos { color: #d97706; font-size: 1rem; }
+
+    /* Admin Tabs */
+    .tab-bar { display: flex; border-bottom: 1px solid #e2e8f0; background: #f8fafc; overflow-x: auto; }
+    .tab-btn {
+      padding: 0.75rem 1rem; font-size: 0.875rem; font-weight: 700; color: #64748b;
+      border-bottom: 2px solid transparent; white-space: nowrap;
+    }
+    .tab-btn.active { border-bottom-color: #2563eb; color: #2563eb; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .admin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 640px) { .admin-grid-2 { grid-template-columns: 1fr; } }
+    .sub-box { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem; }
+    .sub-box.emerald { border-color: #a7f3d0; background: #ecfdf5; }
+    .sub-box.rose { border-color: #fecdd3; background: #fff1f2; }
+    .sub-box.amber { border-color: #fde68a; background: #fffbeb; }
+    .sub-box.blue { border-color: #bfdbfe; background: #eff6ff; }
+
+    .item-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #ffffff; padding: 0.4rem 0.75rem; border-radius: 0.5rem;
+      border: 1px solid #e2e8f0; font-size: 0.875rem; margin-bottom: 0.4rem;
+    }
+    .btn-sm { padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 700; color: #fff; }
+    .btn-blue { background: #2563eb; }
+    .btn-emerald { background: #059669; }
+    .btn-rose { background: #e11d48; }
+    .btn-indigo { background: #4f46e5; }
+    .btn-slate { background: #475569; }
+    .input-sm { border: 1px solid #cbd5e1; border-radius: 0.5rem; padding: 0.375rem 0.5rem; font-size: 0.8rem; background: #fff; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-lg">銀</div>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">🏦</span>
         <div>
-          <h1 class="text-lg font-bold text-slate-900 leading-tight">班級銀行管理系統</h1>
-          <div class="flex items-center gap-2 text-xs text-slate-500">
-            <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="syncStatus">正在連線至雲端資料庫...</span>
+          <div class="brand-title">班級銀行紀錄系統</div>
+          <div class="sync-row">
+            <span id="syncIndicator" class="dot amber"></span>
+            <span id="syncStatusText">連線 Firebase 中...</span>
           </div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnUndo" onclick="undoLastAction()" disabled="disabled" class="px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">復原上一筆</button>
-        <button id="btnAuth" onclick="toggleAdminAuth()" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-white hover:bg-slate-700">教師解鎖</button>
+
+      <div class="stats-bar">
+        <div class="stat-pill stat-blue">全班總資產 <span id="totalAssets">$0</span></div>
+        <div class="stat-pill stat-emerald">平均 <span id="avgAssets">$0</span></div>
+        <div class="stat-pill stat-rose">低於 200 <span id="lowCount">0</span> 人</div>
+      </div>
+
+      <div class="header-actions">
+        <button onclick="openRankingModal()" class="btn-header btn-amber">🏆 存款排名</button>
+        <button onclick="openAdminAuth()" class="btn-header btn-dark">🔒 功能編輯</button>
       </div>
     </div>
-    <nav class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap gap-2">
-      <button id="tab-bank" onclick="switchTab('bank')" class="tab-active px-3.5 py-1.5 rounded-lg text-sm font-medium transition">帳戶總覽與加減分</button>
-      <button id="tab-groups" onclick="switchTab('groups')" class="tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition">五組分組管理</button>
-      <button id="tab-rank" onclick="switchTab('rank')" class="tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition">存款排名排行榜</button>
-      <button id="tab-items" onclick="switchTab('items')" class="tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition">加扣錢項目管理</button>
-      <button id="tab-logs" onclick="switchTab('logs')" class="tab-inactive px-3.5 py-1.5 rounded-lg text-sm font-medium transition">全班異動紀錄</button>
-    </nav>
   </header>
-  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
-    <section id="view-bank" class="space-y-4">
-      <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="selectAllStudents(true)" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50">全選</button>
-          <button onclick="selectAllStudents(false)" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 hover:bg-slate-50">取消全選</button>
-          <select id="groupFilter" onchange="renderStudents()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white"><option value="all">顯示全部學生</option><option value="0">未分組</option><option value="1">第 1 組</option><option value="2">第 2 組</option><option value="3">第 3 組</option><option value="4">第 4 組</option><option value="5">第 5 組</option></select>
-          <span class="text-xs text-slate-600 font-medium ml-1">已選取 <strong id="selectedCount" class="text-blue-600">0</strong> 人</span>
+
+  <main>
+    <!-- 加扣錢操作區 -->
+    <section class="panel">
+      <div class="tx-grid">
+        <div class="col-type">
+          <label class="field-label">加減款項類型</label>
+          <div class="type-toggle">
+            <button id="btnTypeAdd" onclick="setTxType('add')" class="type-btn active-add">➕ 加錢（獎勵）</button>
+            <button id="btnTypeSub" onclick="setTxType('sub')" class="type-btn">➖ 扣錢（消費）</button>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="customNote" type="text" placeholder="自訂事由" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 w-32" />
-          <input id="customAmount" type="number" placeholder="金額 (±)" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 w-24" />
-          <button onclick="applyCustomTransaction()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">套用自訂金額</button>
+
+        <div class="col-reason">
+          <label class="field-label">事由項目</label>
+          <select id="reasonSelect" onchange="onReasonChange()" class="form-control"></select>
+        </div>
+
+        <div class="col-amount">
+          <label class="field-label">單人金額</label>
+          <select id="amountSelect" class="form-control"></select>
+        </div>
+
+        <div class="col-note">
+          <label class="field-label">單筆備註（選填）</label>
+          <input type="text" id="noteInput" placeholder="例如：第3週表現佳" class="form-control" />
         </div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs font-medium text-slate-500 mb-2">點擊項目對已勾選學生進行加減分（需先教師解鎖）：</div>
-        <div id="quickItemsBar" class="flex flex-wrap gap-2"></div>
-      </div>
-      <div id="studentGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></div>
-    </section>
-    <section id="view-groups" class="hidden space-y-4">
-      <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-bold text-slate-800">小組分組配置（第 1 組 ～ 第 5 組）</h2>
-          <p class="text-xs text-slate-500">調整每位學生的組別，或使用一鍵重置清空所有組別。</p>
-        </div>
-        <button onclick="resetAllGroups()" class="px-4 py-2 rounded-lg text-sm font-medium bg-rose-600 text-white hover:bg-rose-700">一鍵重置為全未分組</button>
-      </div>
-      <div id="groupSummaryGrid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-sm font-bold text-slate-800 mb-3">個別學生組別指派</div>
-        <div id="groupAssignGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
-      </div>
-    </section>
-    <section id="view-rank" class="hidden space-y-4">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200">
-          <h2 class="text-base font-bold text-slate-800 mb-3">個人存款排行榜</h2>
-          <div id="rankList" class="divide-y divide-slate-100"></div>
-        </div>
-        <div class="bg-white p-4 rounded-xl border border-slate-200">
-          <h2 class="text-base font-bold text-slate-800 mb-3">各組總存款與均額排行</h2>
-          <div id="groupRankList" class="space-y-3"></div>
+
+      <div class="quick-bar-row">
+        <div id="quickSelectBar" class="quick-buttons"></div>
+        <div class="submit-area">
+          <span class="selected-text">已選 <span id="selectedCount">0</span> 人</span>
+          <button id="submitTxBtn" onclick="executeTransaction()" class="btn-submit add">執行加錢</button>
         </div>
       </div>
     </section>
-    <section id="view-items" class="hidden space-y-4">
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <h2 class="text-base font-bold text-slate-800 mb-3">新增加扣錢項目</h2>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="newItemLabel" type="text" placeholder="項目名稱（例如：全勤獎勵）" class="px-3 py-2 text-sm rounded-lg border border-slate-300 flex-1 min-w-[180px]" />
-          <input id="newItemAmount" type="number" placeholder="金額（正數加錢，負數扣錢）" class="px-3 py-2 text-sm rounded-lg border border-slate-300 w-48" />
-          <button onclick="addNewPresetItem()" class="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700">新增項目</button>
-        </div>
+
+    <!-- 學生帳戶一覽 -->
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">學生帳戶一覽 <span class="section-sub">（點擊卡片勾選，點「明細」檢視收支，紅框代表低於 200 元）</span></h2>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <h2 class="text-base font-bold text-slate-800 mb-3">現有項目清單</h2>
-        <div id="manageItemsList" class="divide-y divide-slate-100"></div>
-      </div>
+      <div id="studentGrid" class="student-grid"></div>
     </section>
-    <section id="view-logs" class="hidden space-y-4">
-      <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between">
-        <h2 class="text-base font-bold text-slate-800">最近 100 筆全班異動紀錄</h2>
-        <button onclick="undoLastAction()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-300 hover:bg-slate-50">復原最新一筆操作</button>
+
+    <!-- 最近操作紀錄 -->
+    <section class="panel">
+      <div class="log-header">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <h2 class="section-title">最近操作紀錄</h2>
+          <span id="logTotalBadge" class="badge-count">共 0 筆</span>
+        </div>
+        <select id="logLimitSelect" onchange="renderLogs()" class="log-select">
+          <option value="5">顯示最近 5 筆</option>
+          <option value="10" selected>顯示最近 10 筆</option>
+          <option value="20">顯示最近 20 筆</option>
+          <option value="9999">顯示全部紀錄</option>
+        </select>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div id="allLogsList" class="divide-y divide-slate-100 text-sm"></div>
+      <div id="logList">
+        <p style="color:#94a3b8;text-align:center;padding:1.5rem 0;font-size:0.875rem;">目前尚無加扣錢操作紀錄。</p>
       </div>
     </section>
   </main>
-  <div id="detailModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+
+  <!-- 存款排名 Modal -->
+  <div id="rankingModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head amber">
+        <h3 style="font-weight:900;font-size:1.125rem;">🏆 全班存款排行榜</h3>
+        <button onclick="closeModal('rankingModal')" class="modal-close">&times;</button>
+      </div>
+      <div id="rankingList" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 個人收支明細 Modal -->
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head blue">
         <div>
-          <h3 id="detailTitle" class="text-lg font-bold text-slate-900">學生個人明細</h3>
-          <p id="detailSubtitle" class="text-xs text-slate-500">目前餘額：200 元</p>
+          <h3 id="detailStudentTitle" style="font-weight:900;font-size:1.125rem;">學生收支明細</h3>
+          <p id="detailStudentBalance" style="font-size:0.75rem;font-weight:700;margin-top:0.15rem;"></p>
         </div>
-        <button onclick="closeDetailModal()" class="px-2.5 py-1 rounded-lg text-sm bg-slate-100 hover:bg-slate-200">關閉</button>
+        <button onclick="closeModal('detailModal')" class="modal-close">&times;</button>
       </div>
-      <div id="detailLogs" class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-sm"></div>
+      <div id="detailHistoryList" class="modal-body"></div>
     </div>
   </div>
-  <div id="authModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
-      <h3 class="text-base font-bold text-slate-900">請輸入教師管理密碼</h3>
-      <input id="pwdInput" type="password" placeholder="輸入管理密碼" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" onkeydown="if(event.key==='Enter') confirmAdminAuth()" />
-      <p id="pwdError" class="hidden text-xs text-rose-600">密碼錯誤，請重新輸入。</p>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeAuthModal()" class="px-3 py-1.5 rounded-lg text-sm border border-slate-300">取消</button>
-        <button onclick="confirmAdminAuth()" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-blue-600 text-white">確認解鎖</button>
+
+  <!-- 功能編輯 Modal -->
+  <div id="adminModal" class="modal-backdrop">
+    <div class="modal-box wide">
+      <div class="modal-head dark">
+        <h3 style="font-weight:900;font-size:1.125rem;">⚙️ 功能編輯與系統設定</h3>
+        <button onclick="closeModal('adminModal')" class="modal-close">&times;</button>
+      </div>
+
+      <div class="tab-bar">
+        <button onclick="switchAdminTab('items')" id="tabBtn-items" class="tab-btn active">加扣錢項目</button>
+        <button onclick="switchAdminTab('students')" id="tabBtn-students" class="tab-btn">名單與分組</button>
+        <button onclick="switchAdminTab('cloud')" id="tabBtn-cloud" class="tab-btn">Firebase 雲端同步</button>
+        <button onclick="switchAdminTab('backup')" id="tabBtn-backup" class="tab-btn">開帳與備份</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 分頁 1：加扣錢項目 -->
+        <div id="tabContent-items" class="tab-pane active">
+          <div class="admin-grid-2">
+            <div class="sub-box emerald">
+              <h4 style="font-weight:900;color:#065f46;margin-bottom:0.75rem;">➕ 加錢事由列表</h4>
+              <div id="adminAddItemsList" style="margin-bottom:0.75rem;"></div>
+              <div style="display:flex;gap:0.4rem;">
+                <input type="text" id="newAddItemName" placeholder="新項目名稱" class="input-sm" style="flex:1;" />
+                <input type="number" id="newAddItemAmt" placeholder="金額(0=自選)" step="10" min="0" class="input-sm" style="width:6.5rem;" />
+                <button onclick="addReasonItem('add')" class="btn-sm btn-emerald">新增</button>
+              </div>
+            </div>
+            <div class="sub-box rose">
+              <h4 style="font-weight:900;color:#9f1239;margin-bottom:0.75rem;">➖ 扣錢事由列表</h4>
+              <div id="adminSubItemsList" style="margin-bottom:0.75rem;"></div>
+              <div style="display:flex;gap:0.4rem;">
+                <input type="text" id="newSubItemName" placeholder="新項目名稱" class="input-sm" style="flex:1;" />
+                <input type="number" id="newSubItemAmt" placeholder="金額(0=自選)" step="10" min="0" class="input-sm" style="width:6.5rem;" />
+                <button onclick="addReasonItem('sub')" class="btn-sm btn-rose">新增</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 2：名單與分組 -->
+        <div id="tabContent-students" class="tab-pane">
+          <div class="sub-box amber" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;">
+            <p style="font-size:0.75rem;color:#92400e;font-weight:700;">修改姓名或組別後請按「儲存名單變更」；若目前不分組，可點擊右側一鍵清空。</p>
+            <div style="display:flex;gap:0.5rem;">
+              <button onclick="resetAllGroups()" class="btn-sm" style="background:#d97706;">🔄 一鍵重置為全未分組</button>
+              <button onclick="saveStudentEdits()" class="btn-sm btn-blue">💾 儲存名單變更</button>
+            </div>
+          </div>
+          <div id="adminStudentList" class="admin-grid-2"></div>
+        </div>
+
+        <!-- 分頁 3：Firebase 雲端同步 -->
+        <div id="tabContent-cloud" class="tab-pane">
+          <div class="sub-box blue">
+            <label style="display:block;font-size:0.875rem;font-weight:900;color:#1e3a8a;margin-bottom:0.5rem;">Firebase Realtime Database 網址</label>
+            <input type="text" id="firebaseUrlInput" class="input-sm" style="width:100%;font-family:monospace;margin-bottom:0.75rem;" />
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+              <button onclick="saveFirebaseUrlAndSync()" class="btn-sm btn-blue">儲存網址並測試讀取</button>
+              <button onclick="forcePushToFirebase()" class="btn-sm btn-emerald">⬆️ 強制上傳本機覆蓋雲端</button>
+              <button onclick="pullFromFirebase(true)" class="btn-sm" style="background:#d97706;">⬇️ 強制從雲端下載覆蓋本機</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 4：開帳與備份 -->
+        <div id="tabContent-backup" class="tab-pane">
+          <div class="sub-box">
+            <h4 style="font-weight:900;margin-bottom:0.5rem;">💾 JSON 資料備份與還原</h4>
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+              <button onclick="copyJsonBackup()" class="btn-sm btn-indigo">複製 JSON 備份文字</button>
+              <button onclick="importJsonPrompt()" class="btn-sm btn-slate">貼上 JSON 還原資料</button>
+            </div>
+          </div>
+          <div class="sub-box rose">
+            <h4 style="font-weight:900;color:#9f1239;margin-bottom:0.4rem;">🌱 新學期一鍵開帳</h4>
+            <p style="font-size:0.75rem;color:#be123c;margin-bottom:0.6rem;">保留現有學生名單與分組設定，將全班餘額重置為 $200 並清空所有操作紀錄。</p>
+            <button onclick="newSemesterReset()" class="btn-sm btn-rose">執行新學期開帳</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
   <script>
-    const DB_URL = "https://class-bank-a1424-default-rtdb.firebaseio.com/classBankData.json";
-    const ADMIN_PASSCODE = "750504";
-    const INITIAL_STUDENTS = [{"id":"01","name":"張彥凱","balance":200,"group":0},{"id":"02","name":"李宇恩","balance":200,"group":0},{"id":"03","name":"林宥辰","balance":200,"group":0},{"id":"04","name":"陳品睿","balance":200,"group":0},{"id":"05","name":"黃子軒","balance":200,"group":0},{"id":"06","name":"王柏翰","balance":200,"group":0},{"id":"07","name":"吳承翰","balance":200,"group":0},{"id":"08","name":"周冠宇","balance":200,"group":0},{"id":"09","name":"蔡秉叡","balance":200,"group":0},{"id":"10","name":"許哲瑋","balance":200,"group":0},{"id":"11","name":"鄭宇翔","balance":200,"group":0},{"id":"12","name":"謝睿恩","balance":200,"group":0},{"id":"13","name":"郭品妍","balance":200,"group":0},{"id":"14","name":"曾宥希","balance":200,"group":0},{"id":"15","name":"洪語彤","balance":200,"group":0},{"id":"16","name":"邱子晴","balance":200,"group":0},{"id":"17","name":"廖品涵","balance":200,"group":0},{"id":"18","name":"徐若涵","balance":200,"group":0},{"id":"19","name":"賴羽彤","balance":200,"group":0},{"id":"20","name":"葉芯語","balance":200,"group":0},{"id":"21","name":"劉芷晴","balance":200,"group":0},{"id":"22","name":"蘇品涵","balance":200,"group":0}];
-    const INITIAL_ITEMS = [{"id":"i1","label":"準時交作業","amount":10,"type":"add"},{"id":"i2","label":"課堂積極發言","amount":10,"type":"add"},{"id":"i3","label":"熱心助人服務","amount":20,"type":"add"},{"id":"i4","label":"整潔表現優良","amount":15,"type":"add"},{"id":"i5","label":"未帶學用品","amount":-10,"type":"sub"},{"id":"i6","label":"上課講話干擾","amount":-10,"type":"sub"},{"id":"i7","label":"作業遲交缺交","amount":-15,"type":"sub"},{"id":"i8","label":"兌換小禮物","amount":-50,"type":"sub"}];
-    let state = {
-      students: JSON.parse(JSON.stringify(INITIAL_STUDENTS)),
-      items: JSON.parse(JSON.stringify(INITIAL_ITEMS)),
-      logs: [],
-      undoStack: []
+    const ADMIN_PASSWORD = "750504";
+    const DEFAULT_FIREBASE_URL = "https://class-bank-a1424-default-rtdb.firebaseio.com/";
+    const STORAGE_KEY = "class_bank_data_v3";
+
+    const DEFAULT_DATA = {
+      firebaseUrl: DEFAULT_FIREBASE_URL,
+      students: [
+        { id: 1, seat: "01", name: "張彥凱", balance: 200, group: 0 },
+        { id: 2, seat: "02", name: "胡廷晨", balance: 200, group: 0 },
+        { id: 3, seat: "03", name: "盧緯綸", balance: 200, group: 0 },
+        { id: 4, seat: "04", name: "陳科宇", balance: 200, group: 0 },
+        { id: 5, seat: "05", name: "蔡振佑", balance: 200, group: 0 },
+        { id: 6, seat: "06", name: "古晨叡", balance: 200, group: 0 },
+        { id: 7, seat: "07", name: "許仕新", balance: 200, group: 0 },
+        { id: 8, seat: "08", name: "周永泰", balance: 200, group: 0 },
+        { id: 9, seat: "09", name: "林睿宇", balance: 200, group: 0 },
+        { id: 10, seat: "10", name: "林霆安", balance: 200, group: 0 },
+        { id: 11, seat: "11", name: "黃律澄", balance: 200, group: 0 },
+        { id: 12, seat: "12", name: "吳展賦", balance: 200, group: 0 },
+        { id: 13, seat: "13", name: "李昀璟", balance: 200, group: 0 },
+        { id: 14, seat: "14", name: "張以柔", balance: 200, group: 0 },
+        { id: 15, seat: "15", name: "廖紫庭", balance: 200, group: 0 },
+        { id: 16, seat: "16", name: "吳姍儒", balance: 200, group: 0 },
+        { id: 17, seat: "17", name: "黄子熙", balance: 200, group: 0 },
+        { id: 18, seat: "18", name: "張乃文", balance: 200, group: 0 },
+        { id: 19, seat: "19", name: "李禹妡", balance: 200, group: 0 },
+        { id: 20, seat: "20", name: "賴羿妡", balance: 200, group: 0 },
+        { id: 21, seat: "21", name: "李沐恩", balance: 200, group: 0 },
+        { id: 22, seat: "22", name: "蘇品涵", balance: 200, group: 0 }
+      ],
+      items: {
+        add: [
+          { name: "月薪", amount: 0 },
+          { name: "在外表現優異", amount: 50 },
+          { name: "熱心公差", amount: 20 },
+          { name: "小組競賽得名", amount: 50 },
+          { name: "班級拍賣行", amount: 50 },
+          { name: "個人第一名", amount: 100 },
+          { name: "個人前三名", amount: 50 },
+          { name: "團體第一名", amount: 50 },
+          { name: "團體前三名", amount: 30 },
+          { name: "參加獎", amount: 30 }
+        ],
+        sub: [
+          { name: "免午休", amount: 30 },
+          { name: "折抵抄課文", amount: 30 },
+          { name: "班級柑仔店", amount: 0 },
+          { name: "班級拍賣行", amount: 0 }
+        ]
+      },
+      logs: []
     };
+
+    let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(DEFAULT_DATA));
+    if (!appData.firebaseUrl) appData.firebaseUrl = DEFAULT_FIREBASE_URL;
+    let currentTxType = "add";
     let selectedIds = new Set();
-    let isUnlocked = false;
-    let currentTab = "bank";
-    function mkEl(tag, cls, text) {
-      const node = document.createElement(tag);
-      if (cls) node.className = cls;
-      if (text !== undefined) node.textContent = text;
-      return node;
-    }
-    function updateSyncStatus(ok, msg) {
-      const dot = document.getElementById("syncDot");
-      const text = document.getElementById("syncStatus");
-      dot.className = "inline-block w-2 h-2 rounded-full " + (ok ? "bg-emerald-500" : "bg-amber-500");
-      text.textContent = msg;
-    }
-    async function loadFromFirebase() {
-      try {
-        const res = await fetch(DB_URL);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        if (data && Array.isArray(data.students) && data.students.length === 22) {
-          state.students = data.students;
-          state.items = Array.isArray(data.items) ? data.items : INITIAL_ITEMS;
-          state.logs = Array.isArray(data.logs) ? data.logs : [];
-          state.undoStack = Array.isArray(data.undoStack) ? data.undoStack : [];
-        } else {
-          await saveToFirebase();
-        }
-        updateSyncStatus(true, "雲端即時同步已連線");
-        renderAll();
-      } catch (err) {
-        updateSyncStatus(false, "離線本機模式（無法連線雲端）");
-        renderAll();
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initAmountSelect();
+      setTxType("add");
+      renderAll();
+      pullFromFirebase(false);
+    });
+
+    function initAmountSelect() {
+      const sel = document.getElementById("amountSelect");
+      sel.innerHTML = "";
+      for (let v = 10; v <= 1000; v += 10) {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = `${v.toLocaleString()} 元`;
+        sel.appendChild(opt);
       }
     }
-    async function saveToFirebase() {
-      updateSyncStatus(false, "正在同步資料...");
-      try {
-        const res = await fetch(DB_URL, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state)
-        });
-        if (!res.ok) throw new Error("Save failed");
-        updateSyncStatus(true, "已自動儲存至雲端 (" + new Date().toLocaleTimeString() + ")");
-      } catch (err) {
-        updateSyncStatus(false, "雲端儲存失敗，請檢查網路");
-      }
-    }
-    function requireAdmin() {
-      if (isUnlocked) return true;
-      document.getElementById("pwdInput").value = "";
-      document.getElementById("pwdError").classList.add("hidden");
-      document.getElementById("authModal").classList.remove("hidden");
-      document.getElementById("pwdInput").focus();
-      return false;
-    }
-    function toggleAdminAuth() {
-      if (isUnlocked) {
-        isUnlocked = false;
-        document.getElementById("btnAuth").textContent = "教師解鎖";
-        document.getElementById("btnAuth").className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-white hover:bg-slate-700";
+
+    function setTxType(type) {
+      currentTxType = type;
+      const btnAdd = document.getElementById("btnTypeAdd");
+      const btnSub = document.getElementById("btnTypeSub");
+      const subBtn = document.getElementById("submitTxBtn");
+
+      if (type === "add") {
+        btnAdd.className = "type-btn active-add";
+        btnSub.className = "type-btn";
+        subBtn.className = "btn-submit add";
+        subBtn.textContent = "執行加錢";
       } else {
-        requireAdmin();
+        btnSub.className = "type-btn active-sub";
+        btnAdd.className = "type-btn";
+        subBtn.className = "btn-submit sub";
+        subBtn.textContent = "執行扣錢";
       }
+      renderReasonSelect();
     }
-    function closeAuthModal() {
-      document.getElementById("authModal").classList.add("hidden");
-    }
-    function confirmAdminAuth() {
-      const val = document.getElementById("pwdInput").value.trim();
-      if (val === ADMIN_PASSCODE) {
-        isUnlocked = true;
-        document.getElementById("btnAuth").textContent = "已解鎖（點擊鎖定）";
-        document.getElementById("btnAuth").className = "px-3 py-1.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700";
-        closeAuthModal();
-      } else {
-        document.getElementById("pwdError").classList.remove("hidden");
-      }
-    }
-    function switchTab(tab) {
-      currentTab = tab;
-      ["bank", "groups", "rank", "items", "logs"].forEach(function(t) {
-        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
-        const btn = document.getElementById("tab-" + t);
-        btn.className = (t === tab ? "tab-active" : "tab-inactive") + " px-3.5 py-1.5 rounded-lg text-sm font-medium transition";
+
+    function renderReasonSelect() {
+      const sel = document.getElementById("reasonSelect");
+      sel.innerHTML = "";
+      const list = appData.items[currentTxType] || [];
+      list.forEach((item, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        opt.textContent = item.amount > 0 ? `${item.name}（預設 ${item.amount}）` : `${item.name}（自選金額）`;
+        sel.appendChild(opt);
       });
+      onReasonChange();
+    }
+
+    function onReasonChange() {
+      const idx = document.getElementById("reasonSelect").value;
+      const item = (appData.items[currentTxType] || [])[idx];
+      if (item && item.amount > 0) {
+        document.getElementById("amountSelect").value = item.amount;
+      }
+    }
+
+    function renderAll() {
+      renderStats();
+      renderQuickSelectBar();
+      renderStudentGrid();
+      renderLogs();
+    }
+
+    function renderStats() {
+      const total = appData.students.reduce((sum, s) => sum + s.balance, 0);
+      const avg = appData.students.length ? Math.round(total / appData.students.length) : 0;
+      const low = appData.students.filter(s => s.balance < 200).length;
+
+      document.getElementById("totalAssets").textContent = `$${total.toLocaleString()}`;
+      document.getElementById("avgAssets").textContent = `$${avg.toLocaleString()}`;
+      document.getElementById("lowCount").textContent = low;
+      document.getElementById("selectedCount").textContent = selectedIds.size;
+    }
+
+    function renderQuickSelectBar() {
+      const bar = document.getElementById("quickSelectBar");
+      bar.innerHTML = "";
+      for (let g = 1; g <= 5; g++) {
+        const count = appData.students.filter(s => Number(s.group) === g).length;
+        if (count > 0) {
+          const btn = document.createElement("button");
+          btn.className = "q-btn q-btn-group";
+          btn.textContent = `第${g}組 (${count})`;
+          btn.onclick = () => selectByGroup(g);
+          bar.appendChild(btn);
+        }
+      }
+      const allBtn = document.createElement("button");
+      allBtn.className = "q-btn";
+      allBtn.textContent = `全選（${appData.students.length}）`;
+      allBtn.onclick = () => {
+        appData.students.forEach(s => selectedIds.add(s.id));
+        renderAll();
+      };
+      bar.appendChild(allBtn);
+
+      const clearBtn = document.createElement("button");
+      clearBtn.className = "q-btn";
+      clearBtn.textContent = "清空勾選";
+      clearBtn.onclick = () => {
+        selectedIds.clear();
+        renderAll();
+      };
+      bar.appendChild(clearBtn);
+    }
+
+    function selectByGroup(g) {
+      appData.students.filter(s => Number(s.group) === g).forEach(s => selectedIds.add(s.id));
       renderAll();
     }
-    function toggleSelectStudent(id) {
+
+    function toggleStudent(id) {
       if (selectedIds.has(id)) selectedIds.delete(id);
       else selectedIds.add(id);
-      renderStudents();
-    }
-    function selectAllStudents(flag) {
-      const filter = document.getElementById("groupFilter").value;
-      state.students.forEach(function(s) {
-        if (filter === "all" || String(s.group) === filter) {
-          if (flag) selectedIds.add(s.id);
-          else selectedIds.delete(s.id);
-        }
-      });
-      renderStudents();
-    }
-    function pushUndoSnapshot(desc) {
-      state.undoStack.unshift({
-        desc: desc,
-        students: JSON.parse(JSON.stringify(state.students)),
-        logsCount: state.logs.length
-      });
-      if (state.undoStack.length > 20) state.undoStack.pop();
-    }
-    async function executeTransaction(label, delta) {
-      if (!requireAdmin()) return;
-      if (selectedIds.size === 0) {
-        alert("請先勾選至少一位學生！");
-        return;
-      }
-      const amt = Number(delta);
-      if (!amt || isNaN(amt)) return;
-      pushUndoSnapshot(label + " (" + (amt > 0 ? "+" : "") + amt + ")");
-      const now = new Date().toLocaleString("zh-TW", { hour12: false });
-      state.students.forEach(function(s) {
-        if (selectedIds.has(s.id)) {
-          s.balance += amt;
-          state.logs.unshift({
-            id: Date.now() + "_" + s.id,
-            studentId: s.id,
-            studentName: s.name,
-            label: label,
-            amount: amt,
-            balanceAfter: s.balance,
-            time: now
-          });
-        }
-      });
-      if (state.logs.length > 300) state.logs = state.logs.slice(0, 300);
-      selectedIds.clear();
       renderAll();
-      await saveToFirebase();
     }
-    function applyCustomTransaction() {
-      const note = document.getElementById("customNote").value.trim() || "教師自訂調整";
-      const amt = Number(document.getElementById("customAmount").value);
-      if (!amt || isNaN(amt)) {
-        alert("請輸入有效的正負整數金額");
-        return;
-      }
-      executeTransaction(note, amt);
-      document.getElementById("customNote").value = "";
-      document.getElementById("customAmount").value = "";
-    }
-    async function undoLastAction() {
-      if (!requireAdmin()) return;
-      if (!state.undoStack.length) return;
-      const snap = state.undoStack.shift();
-      state.students = snap.students;
-      state.logs = state.logs.slice(state.logs.length - snap.logsCount);
-      renderAll();
-      await saveToFirebase();
-    }
-    async function changeStudentGroup(studentId, groupVal) {
-      if (!requireAdmin()) {
-        renderGroups();
-        return;
-      }
-      const st = state.students.find(function(s) { return s.id === studentId; });
-      if (st) {
-        st.group = Number(groupVal);
-        renderAll();
-        await saveToFirebase();
-      }
-    }
-    async function resetAllGroups() {
-      if (!requireAdmin()) return;
-      state.students.forEach(function(s) { s.group = 0; });
-      renderAll();
-      await saveToFirebase();
-    }
-    async function addNewPresetItem() {
-      if (!requireAdmin()) return;
-      const label = document.getElementById("newItemLabel").value.trim();
-      const amount = Number(document.getElementById("newItemAmount").value);
-      if (!label || !amount || isNaN(amount)) {
-        alert("請填寫項目名稱與非零金額");
-        return;
-      }
-      state.items.push({
-        id: "item_" + Date.now(),
-        label: label,
-        amount: amount,
-        type: amount > 0 ? "add" : "sub"
-      });
-      document.getElementById("newItemLabel").value = "";
-      document.getElementById("newItemAmount").value = "";
-      renderAll();
-      await saveToFirebase();
-    }
-    async function deletePresetItem(itemId) {
-      if (!requireAdmin()) return;
-      state.items = state.items.filter(function(i) { return i.id !== itemId; });
-      renderAll();
-      await saveToFirebase();
-    }
-    function openDetailModal(studentId) {
-      const st = state.students.find(function(s) { return s.id === studentId; });
-      if (!st) return;
-      document.getElementById("detailTitle").textContent = st.id + " " + st.name + " — 個人帳戶明細";
-      document.getElementById("detailSubtitle").textContent = "目前存款餘額：" + st.balance + " 元（" + (st.group ? "第 " + st.group + " 組" : "未分組") + "）";
-      const personalLogs = state.logs.filter(function(l) { return l.studentId === studentId; });
-      const container = document.getElementById("detailLogs");
-      container.innerHTML = "";
-      if (personalLogs.length === 0) {
-        container.appendChild(mkEl("div", "py-6 text-center text-slate-400 text-xs", "尚無交易異動紀錄（初始金額 200 元）"));
-      } else {
-        personalLogs.forEach(function(l) {
-          const row = mkEl("div", "py-2.5 flex items-center justify-between gap-2");
-          const left = mkEl("div");
-          left.appendChild(mkEl("div", "font-medium text-slate-800", l.label));
-          left.appendChild(mkEl("div", "text-xs text-slate-400", l.time));
-          const right = mkEl("div", "text-right tabular-nums");
-          right.appendChild(mkEl("div", "font-bold " + (l.amount >= 0 ? "text-emerald-600" : "text-rose-600"), (l.amount >= 0 ? "+" + l.amount : l.amount) + " 元"));
-          right.appendChild(mkEl("div", "text-xs text-slate-500", "餘額 " + l.balanceAfter));
-          row.appendChild(left);
-          row.appendChild(right);
-          container.appendChild(row);
-        });
-      }
-      document.getElementById("detailModal").classList.remove("hidden");
-    }
-    function closeDetailModal() {
-      document.getElementById("detailModal").classList.add("hidden");
-    }
-    function renderStudents() {
-      document.getElementById("selectedCount").textContent = selectedIds.size;
-      const filter = document.getElementById("groupFilter").value;
+
+    function renderStudentGrid() {
       const grid = document.getElementById("studentGrid");
       grid.innerHTML = "";
-      const list = state.students.filter(function(s) { return filter === "all" || String(s.group) === filter; });
-      list.forEach(function(s) {
-        const checked = selectedIds.has(s.id);
-        const card = mkEl("div", "cursor-pointer rounded-xl border p-3 transition select-none " + (checked ? "border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20" : "border-slate-200 bg-white hover:border-slate-300"));
-        card.onclick = function() { toggleSelectStudent(s.id); };
-        const top = mkEl("div", "flex items-center justify-between mb-1");
-        top.appendChild(mkEl("span", "text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700", s.id));
-        top.appendChild(mkEl("span", "text-[11px] font-medium px-1.5 py-0.5 rounded " + (s.group ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-400"), s.group ? "第" + s.group + "組" : "未分組"));
-        const nameEl = mkEl("div", "text-base font-bold text-slate-900 mt-1", s.name);
-        const bottom = mkEl("div", "mt-2 pt-2 border-t border-slate-100 flex items-center justify-between");
-        bottom.appendChild(mkEl("span", "text-sm font-bold tabular-nums " + (s.balance >= 200 ? "text-blue-700" : "text-rose-600"), s.balance + " 元"));
-        const detailBtn = mkEl("button", "text-xs text-slate-500 hover:text-blue-600 underline", "明細");
-        detailBtn.onclick = function(e) { e.stopPropagation(); openDetailModal(s.id); };
-        bottom.appendChild(detailBtn);
-        card.appendChild(top);
-        card.appendChild(nameEl);
-        card.appendChild(bottom);
+      appData.students.forEach(s => {
+        const isSel = selectedIds.has(s.id);
+        const isLow = s.balance < 200;
+        const card = document.createElement("div");
+        card.className = `student-card ${isLow ? "card-low" : ""} ${isSel ? "card-selected" : ""}`;
+        card.onclick = () => toggleStudent(s.id);
+
+        const groupBadge = Number(s.group) > 0
+          ? `<span class="group-badge">第${s.group}組</span>`
+          : "";
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="seat-num">${s.seat}</span>
+            ${groupBadge}
+          </div>
+          <div class="card-mid">
+            <div class="st-name">${s.name}</div>
+            <div class="st-bal">$${s.balance.toLocaleString()}</div>
+          </div>
+          <div class="card-bot">
+            <span class="sel-hint">${isSel ? "✓ 已選取" : "點擊選取"}</span>
+            <button onclick="event.stopPropagation(); openStudentDetail(${s.id})" class="btn-detail">明細</button>
+          </div>
+        `;
         grid.appendChild(card);
       });
     }
-    function renderQuickItems() {
-      const bar = document.getElementById("quickItemsBar");
-      bar.innerHTML = "";
-      state.items.forEach(function(item) {
-        const cls = item.amount >= 0 ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100";
-        const sign = item.amount >= 0 ? "+" + item.amount : item.amount;
-        const btn = mkEl("button", "px-3 py-1.5 rounded-lg text-xs font-medium border transition " + cls, item.label + " (" + sign + ")");
-        btn.onclick = function() { executeTransaction(item.label, item.amount); };
-        bar.appendChild(btn);
-      });
-    }
-    function renderGroups() {
-      const summary = document.getElementById("groupSummaryGrid");
-      summary.innerHTML = "";
-      [1, 2, 3, 4, 5, 0].forEach(function(g) {
-        const members = state.students.filter(function(s) { return s.group === g; });
-        const total = members.reduce(function(acc, m) { return acc + m.balance; }, 0);
-        const box = mkEl("div", "bg-white p-3.5 rounded-xl border border-slate-200");
-        const head = mkEl("div", "flex items-center justify-between mb-2");
-        head.appendChild(mkEl("span", "font-bold text-sm text-slate-800", g === 0 ? "未分組" : "第 " + g + " 組"));
-        head.appendChild(mkEl("span", "text-xs text-slate-500", members.length + " 人"));
-        box.appendChild(head);
-        box.appendChild(mkEl("div", "text-xs text-blue-700 font-bold mb-2 tabular-nums", "總存款：" + total + " 元"));
-        const listWrap = mkEl("div", "flex flex-wrap gap-1");
-        if (members.length === 0) {
-          listWrap.appendChild(mkEl("span", "text-xs text-slate-400", "無成員"));
-        } else {
-          members.forEach(function(m) {
-            listWrap.appendChild(mkEl("span", "text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700", m.id + m.name));
-          });
-        }
-        box.appendChild(listWrap);
-        summary.appendChild(box);
-      });
-      const assign = document.getElementById("groupAssignGrid");
-      assign.innerHTML = "";
-      state.students.forEach(function(s) {
-        const row = mkEl("div", "flex items-center justify-between p-2.5 rounded-lg border border-slate-200");
-        row.appendChild(mkEl("span", "text-sm font-medium text-slate-800", s.id + " " + s.name));
-        const sel = mkEl("select", "text-xs px-2 py-1 rounded border border-slate-300 bg-white");
-        [0, 1, 2, 3, 4, 5].forEach(function(opt) {
-          const o = document.createElement("option");
-          o.value = String(opt);
-          o.textContent = opt === 0 ? "未分組" : "第 " + opt + " 組";
-          if (s.group === opt) o.selected = true;
-          sel.appendChild(o);
-        });
-        sel.onchange = function() { changeStudentGroup(s.id, sel.value); };
-        row.appendChild(sel);
-        assign.appendChild(row);
-      });
-    }
-    function renderRanks() {
-      const rankList = document.getElementById("rankList");
-      rankList.innerHTML = "";
-      const sorted = state.students.slice().sort(function(a, b) { return b.balance - a.balance || a.id.localeCompare(b.id); });
-      sorted.forEach(function(s, idx) {
-        const row = mkEl("div", "py-2.5 flex items-center justify-between");
-        const left = mkEl("div", "flex items-center gap-3");
-        left.appendChild(mkEl("span", "w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center " + (idx < 3 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"), String(idx + 1)));
-        left.appendChild(mkEl("span", "font-medium text-sm text-slate-800", s.id + " " + s.name));
-        left.appendChild(mkEl("span", "text-xs text-slate-400", s.group ? "第" + s.group + "組" : "未分組"));
-        row.appendChild(left);
-        row.appendChild(mkEl("span", "font-bold text-sm tabular-nums text-blue-700", s.balance + " 元"));
-        rankList.appendChild(row);
-      });
-      const grpList = document.getElementById("groupRankList");
-      grpList.innerHTML = "";
-      const groupStats = [1, 2, 3, 4, 5].map(function(g) {
-        const members = state.students.filter(function(s) { return s.group === g; });
-        const total = members.reduce(function(sum, m) { return sum + m.balance; }, 0);
-        const avg = members.length ? Math.round(total / members.length) : 0;
-        return { g: g, count: members.length, total: total, avg: avg };
-      }).sort(function(a, b) { return b.avg - a.avg; });
-      groupStats.forEach(function(st, idx) {
-        const card = mkEl("div", "p-3 rounded-lg border border-slate-200 flex items-center justify-between");
-        const left = mkEl("div");
-        left.appendChild(mkEl("div", "font-bold text-sm text-slate-800", "第 " + (idx + 1) + " 名：第 " + st.g + " 組（" + st.count + " 人）"));
-        left.appendChild(mkEl("div", "text-xs text-slate-500", "總金額 " + st.total + " 元"));
-        card.appendChild(left);
-        card.appendChild(mkEl("div", "text-sm font-bold text-emerald-700 tabular-nums", "均額 " + st.avg + " 元"));
-        grpList.appendChild(card);
-      });
-    }
-    function renderManageItems() {
-      const list = document.getElementById("manageItemsList");
-      list.innerHTML = "";
-      state.items.forEach(function(item) {
-        const row = mkEl("div", "py-2.5 flex items-center justify-between");
-        const left = mkEl("div", "flex items-center gap-3");
-        left.appendChild(mkEl("span", "font-medium text-sm text-slate-800", item.label));
-        const cls = item.amount >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700";
-        const sign = item.amount >= 0 ? "+" + item.amount : item.amount;
-        left.appendChild(mkEl("span", "text-xs font-bold px-2 py-0.5 rounded tabular-nums " + cls, sign + " 元"));
-        const delBtn = mkEl("button", "text-xs text-rose-600 hover:underline", "刪除");
-        delBtn.onclick = function() { deletePresetItem(item.id); };
-        row.appendChild(left);
-        row.appendChild(delBtn);
-        list.appendChild(row);
-      });
-    }
-    function renderLogs() {
-      const container = document.getElementById("allLogsList");
-      container.innerHTML = "";
-      if (!state.logs.length) {
-        container.appendChild(mkEl("div", "py-8 text-center text-slate-400 text-xs", "目前尚無任何操作異動紀錄"));
+
+    function executeTransaction() {
+      if (selectedIds.size === 0) {
+        alert("請先點擊學生卡片勾選對象！");
         return;
       }
-      state.logs.slice(0, 100).forEach(function(l) {
-        const row = mkEl("div", "py-2.5 flex items-center justify-between gap-2");
-        const left = mkEl("div");
-        left.appendChild(mkEl("span", "font-bold text-slate-800", l.studentId + " " + l.studentName));
-        left.appendChild(mkEl("span", "text-slate-600 mx-1", "· " + l.label));
-        left.appendChild(mkEl("span", "text-xs text-slate-400", "(" + l.time + ")"));
-        const cls = l.amount >= 0 ? "text-emerald-600" : "text-rose-600";
-        const sign = l.amount >= 0 ? "+" + l.amount : l.amount;
-        row.appendChild(left);
-        row.appendChild(mkEl("span", "font-bold tabular-nums " + cls, sign + " 元"));
-        container.appendChild(row);
+      const idx = document.getElementById("reasonSelect").value;
+      const item = (appData.items[currentTxType] || [])[idx];
+      const reason = item ? item.name : "一般調整";
+      const amount = Number(document.getElementById("amountSelect").value);
+      const note = document.getElementById("noteInput").value.trim();
+      const targets = appData.students.filter(s => selectedIds.has(s.id));
+
+      if (currentTxType === "sub") {
+        const insufficient = targets.filter(s => s.balance < amount);
+        if (insufficient.length > 0) {
+          const names = insufficient.map(s => `${s.seat}${s.name}($${s.balance})`).join("、");
+          alert(`餘額不足，無法扣款！\n以下學生餘額低於 $${amount}：\n${names}`);
+          return;
+        }
+      }
+
+      const actionLabel = currentTxType === "add" ? "加錢" : "扣錢";
+      if (!confirm(`確定要為這 ${targets.length} 位學生「${actionLabel} $${amount}」（事由：${reason}）嗎？`)) return;
+
+      targets.forEach(s => {
+        s.balance += currentTxType === "add" ? amount : -amount;
+      });
+
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      appData.logs.unshift({
+        id: Date.now(),
+        time: timeStr,
+        type: currentTxType,
+        reason,
+        amount,
+        note,
+        targets: targets.map(s => ({ id: s.id, seat: s.seat, name: s.name }))
+      });
+
+      selectedIds.clear();
+      document.getElementById("noteInput").value = "";
+      saveAndSync();
+      renderAll();
+    }
+
+    function renderLogs() {
+      const container = document.getElementById("logList");
+      const limit = Number(document.getElementById("logLimitSelect").value);
+      document.getElementById("logTotalBadge").textContent = `共 ${appData.logs.length} 筆`;
+
+      if (appData.logs.length === 0) {
+        container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:1.5rem 0;font-size:0.875rem;">目前尚無加扣錢操作紀錄。</p>`;
+        return;
+      }
+
+      const shown = appData.logs.slice(0, limit);
+      container.innerHTML = shown.map(log => {
+        const isAdd = log.type === "add";
+        const names = log.targets.map(t => `${t.seat}${t.name}`).join("、");
+        return `
+          <div class="log-item">
+            <div>
+              <div class="log-meta">
+                <span class="log-time">${log.time}</span>
+                <span class="log-tag ${isAdd ? "add" : "sub"}">${isAdd ? "+" : "-"}$${log.amount}</span>
+                <strong style="font-size:0.875rem;">${log.reason}</strong>
+                ${log.note ? `<span class="log-note">備註：${log.note}</span>` : ""}
+              </div>
+              <div class="log-targets">對象（${log.targets.length}人）：${names}</div>
+            </div>
+            <button onclick="undoLog(${log.id})" class="btn-undo">復原此筆</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function undoLog(logId) {
+      const pwd = prompt("請輸入管理密碼以復原此筆操作：");
+      if (pwd !== ADMIN_PASSWORD) {
+        if (pwd !== null) alert("密碼錯誤！");
+        return;
+      }
+      const idx = appData.logs.findIndex(l => l.id === logId);
+      if (idx === -1) return;
+      const log = appData.logs[idx];
+
+      log.targets.forEach(t => {
+        const st = appData.students.find(s => s.id === t.id);
+        if (st) {
+          st.balance += log.type === "add" ? -log.amount : log.amount;
+        }
+      });
+
+      appData.logs.splice(idx, 1);
+      saveAndSync();
+      renderAll();
+    }
+
+    function openRankingModal() {
+      const sorted = [...appData.students].sort((a, b) => b.balance - a.balance);
+      const list = document.getElementById("rankingList");
+      let currentRank = 1;
+
+      list.innerHTML = sorted.map((s, idx) => {
+        if (idx > 0 && s.balance < sorted[idx - 1].balance) {
+          currentRank = idx + 1;
+        }
+        const medal = currentRank === 1 ? "🥇" : currentRank === 2 ? "🥈" : currentRank === 3 ? "🥉" : `第 ${currentRank} 名`;
+        return `
+          <div class="rank-row ${currentRank <= 3 ? "top3" : ""}">
+            <div class="rank-left">
+              <span class="rank-pos">${medal}</span>
+              <span style="font-size:0.75rem;font-weight:700;color:#94a3b8;">${s.seat}</span>
+              <strong style="font-size:0.95rem;">${s.name}</strong>
+            </div>
+            <strong style="font-size:1rem;">$${s.balance.toLocaleString()}</strong>
+          </div>
+        `;
+      }).join("");
+
+      openModal("rankingModal");
+    }
+
+    function openStudentDetail(studentId) {
+      const st = appData.students.find(s => s.id === studentId);
+      if (!st) return;
+      document.getElementById("detailStudentTitle").textContent = `${st.seat} ${st.name} — 收支明細`;
+      document.getElementById("detailStudentBalance").textContent = `目前餘額：$${st.balance.toLocaleString()}`;
+
+      const related = appData.logs.filter(l => l.targets.some(t => t.id === studentId));
+      const container = document.getElementById("detailHistoryList");
+
+      if (related.length === 0) {
+        container.innerHTML = `<p style="color:#94a3b8;text-align:center;padding:1.5rem 0;font-size:0.875rem;">尚無個人收支紀錄。</p>`;
+      } else {
+        container.innerHTML = related.map(l => {
+          const isAdd = l.type === "add";
+          return `
+            <div style="padding:0.6rem 0;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-weight:700;font-size:0.875rem;">${l.reason} ${l.note ? `<span style="font-size:0.75rem;font-weight:400;color:#64748b;">(${l.note})</span>` : ""}</div>
+                <div style="font-size:0.75rem;color:#94a3b8;">${l.time}</div>
+              </div>
+              <strong style="color:${isAdd ? "#059669" : "#e11d48"};">${isAdd ? "+" : "-"}$${l.amount}</strong>
+            </div>
+          `;
+        }).join("");
+      }
+      openModal("detailModal");
+    }
+
+    function openAdminAuth() {
+      const pwd = prompt("請輸入管理密碼：");
+      if (pwd !== ADMIN_PASSWORD) {
+        if (pwd !== null) alert("密碼錯誤！");
+        return;
+      }
+      renderAdminItems();
+      renderAdminStudents();
+      document.getElementById("firebaseUrlInput").value = appData.firebaseUrl || DEFAULT_FIREBASE_URL;
+      openModal("adminModal");
+    }
+
+    function switchAdminTab(tabName) {
+      document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+      document.getElementById(`tabContent-${tabName}`).classList.add("active");
+      document.getElementById(`tabBtn-${tabName}`).classList.add("active");
+    }
+
+    function renderAdminItems() {
+      ["add", "sub"].forEach(type => {
+        const container = document.getElementById(type === "add" ? "adminAddItemsList" : "adminSubItemsList");
+        container.innerHTML = (appData.items[type] || []).map((item, idx) => `
+          <div class="item-row">
+            <span><strong>${item.name}</strong> <span style="font-size:0.75rem;color:#94a3b8;">(${item.amount > 0 ? `$${item.amount}` : "自選金額"})</span></span>
+            <button onclick="removeReasonItem('${type}', ${idx})" style="color:#e11d48;font-weight:700;font-size:0.75rem;">刪除</button>
+          </div>
+        `).join("");
       });
     }
-    function renderAll() {
-      document.getElementById("btnUndo").disabled = state.undoStack.length === 0;
-      renderStudents();
-      renderQuickItems();
-      renderGroups();
-      renderRanks();
-      renderManageItems();
-      renderLogs();
+
+    function addReasonItem(type) {
+      const nameEl = document.getElementById(type === "add" ? "newAddItemName" : "newSubItemName");
+      const amtEl = document.getElementById(type === "add" ? "newAddItemAmt" : "newSubItemAmt");
+      const name = nameEl.value.trim();
+      const amount = Number(amtEl.value) || 0;
+      if (!name) return alert("請輸入項目名稱！");
+      appData.items[type].push({ name, amount });
+      nameEl.value = "";
+      amtEl.value = "";
+      saveAndSync();
+      renderAdminItems();
+      renderReasonSelect();
     }
-    loadFromFirebase();
+
+    function removeReasonItem(type, idx) {
+      if (appData.items[type].length <= 1) return alert("至少需保留一個項目！");
+      appData.items[type].splice(idx, 1);
+      saveAndSync();
+      renderAdminItems();
+      renderReasonSelect();
+    }
+
+    function renderAdminStudents() {
+      const container = document.getElementById("adminStudentList");
+      container.innerHTML = appData.students.map((s, idx) => `
+        <div style="display:flex;align-items:center;gap:0.4rem;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:0.5rem;border:1px solid #e2e8f0;">
+          <span style="font-size:0.75rem;font-weight:700;color:#64748b;width:1.5rem;">${s.seat}</span>
+          <input type="text" id="editName-${idx}" value="${s.name}" class="input-sm" style="flex:1;font-weight:700;" />
+          <select id="editGroup-${idx}" class="input-sm" style="font-weight:700;">
+            <option value="0" ${Number(s.group) === 0 ? "selected" : ""}>未分組</option>
+            <option value="1" ${Number(s.group) === 1 ? "selected" : ""}>第1組</option>
+            <option value="2" ${Number(s.group) === 2 ? "selected" : ""}>第2組</option>
+            <option value="3" ${Number(s.group) === 3 ? "selected" : ""}>第3組</option>
+            <option value="4" ${Number(s.group) === 4 ? "selected" : ""}>第4組</option>
+            <option value="5" ${Number(s.group) === 5 ? "selected" : ""}>第5組</option>
+          </select>
+        </div>
+      `).join("");
+    }
+
+    function saveStudentEdits() {
+      appData.students.forEach((s, idx) => {
+        const newName = document.getElementById(`editName-${idx}`).value.trim();
+        const newGroup = Number(document.getElementById(`editGroup-${idx}`).value);
+        if (newName) s.name = newName;
+        s.group = newGroup;
+      });
+      saveAndSync();
+      renderAll();
+      alert("名單與分組已儲存並同步！");
+    }
+
+    function resetAllGroups() {
+      if (!confirm("確定要將全班所有學生重置為「未分組」狀態嗎？")) return;
+      appData.students.forEach(s => { s.group = 0; });
+      renderAdminStudents();
+      saveAndSync();
+      renderAll();
+      alert("已將全班重置為完全未分組狀態！");
+    }
+
+    function getCleanFirebaseEndpoint() {
+      let url = (appData.firebaseUrl || DEFAULT_FIREBASE_URL).trim();
+      if (!url.endsWith("/")) url += "/";
+      return `${url}classBankData.json`;
+    }
+
+    function updateSyncStatus(color, text) {
+      const dot = document.getElementById("syncIndicator");
+      dot.className = `dot ${color}`;
+      document.getElementById("syncStatusText").textContent = text;
+    }
+
+    async function saveAndSync() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      const endpoint = getCleanFirebaseEndpoint();
+      updateSyncStatus("amber", "同步上傳中...");
+      try {
+        const res = await fetch(endpoint, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(appData)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const now = new Date();
+        const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+        updateSyncStatus("emerald", `Firebase 已同步 (${t})`);
+      } catch (err) {
+        updateSyncStatus("rose", "雲端上傳失敗（已存本機）");
+        console.error(err);
+      }
+    }
+
+    async function pullFromFirebase(manualAlert = false) {
+      const endpoint = getCleanFirebaseEndpoint();
+      updateSyncStatus("amber", "讀取雲端資料中...");
+      try {
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const remote = await res.json();
+        if (remote && Array.isArray(remote.students)) {
+          remote.firebaseUrl = appData.firebaseUrl;
+          if (!remote.logs) remote.logs = [];
+          appData = remote;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          renderAll();
+          renderReasonSelect();
+          const now = new Date();
+          const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+          updateSyncStatus("emerald", `Firebase 已連線 (${t})`);
+          if (manualAlert) alert("已成功從 Firebase 下載最新資料！");
+        } else {
+          await saveAndSync();
+          if (manualAlert) alert("雲端尚無資料，已自動將目前資料初始化上傳！");
+        }
+      } catch (err) {
+        updateSyncStatus("rose", "Firebase 連線失敗（使用本機資料）");
+        if (manualAlert) alert("讀取雲端失敗，請檢查 Firebase 網址或安全規則是否為測試模式（read/write: true）。");
+      }
+    }
+
+    function saveFirebaseUrlAndSync() {
+      const val = document.getElementById("firebaseUrlInput").value.trim();
+      if (!val.startsWith("https://")) return alert("請輸入正確的 https:// 開頭網址！");
+      appData.firebaseUrl = val;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      pullFromFirebase(true);
+    }
+
+    function forcePushToFirebase() {
+      if (!confirm("確定要用目前畫面上的資料覆蓋 Firebase 雲端嗎？")) return;
+      saveAndSync().then(() => alert("已上傳覆蓋雲端資料！"));
+    }
+
+    function copyJsonBackup() {
+      const jsonStr = JSON.stringify(appData, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        alert("已複製 JSON 備份文字到剪貼簿！");
+      });
+    }
+
+    function importJsonPrompt() {
+      const raw = prompt("請貼上先前備份的 JSON 文字：");
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.students)) throw new Error("格式不符");
+        appData = parsed;
+        saveAndSync();
+        renderAll();
+        renderReasonSelect();
+        alert("JSON 還原成功並已同步至雲端！");
+      } catch (e) {
+        alert("JSON 格式錯誤，無法還原！");
+      }
+    }
+
+    function newSemesterReset() {
+      if (!confirm("確定要執行新學期開帳嗎？所有學生餘額將歸為 $200，操作紀錄將清空（名單與分組保留）。")) return;
+      appData.students.forEach(s => { s.balance = 200; });
+      appData.logs = [];
+      selectedIds.clear();
+      saveAndSync();
+      renderAll();
+      alert("新學期開帳完成！");
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
   </script>
 </body>
 </html>
