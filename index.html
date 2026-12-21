@@ -540,6 +540,7 @@
     if (!appData.firebaseUrl) appData.firebaseUrl = DEFAULT_FIREBASE_URL;
     let currentTxType = "add";
     let selectedIds = new Set();
+    let isAdminLoggedIn = false;
 
     window.addEventListener("DOMContentLoaded", () => {
       initAmountSelect();
@@ -694,6 +695,16 @@
     }
 
     function executeTransaction() {
+      if (!isAdminLoggedIn) {
+        const pwd = prompt("請先輸入管理密碼登入，登入後才能加錢或扣錢：");
+        if (pwd !== ADMIN_PASSWORD) {
+          if (pwd !== null) alert("密碼錯誤，無法執行加扣錢！");
+          return;
+        }
+        isAdminLoggedIn = true;
+        alert("登入成功，現在可以執行加扣錢！");
+      }
+
       if (selectedIds.size === 0) {
         alert("請先點擊學生卡片勾選對象！");
         return;
